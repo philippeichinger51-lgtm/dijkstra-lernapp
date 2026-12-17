@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dijkstra-Labor – Interaktive Lern-App</title>
+<style>
+:root{--bg:#f3f6fb;--panel:#fff;--ink:#17243a;--muted:#64748b;--blue:#2463eb;--line:#dbe3ef;--green:#15966a;--orange:#e58a20;--red:#d94b58}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+header{background:linear-gradient(120deg,#142c53,#2463eb);color:white;padding:24px clamp(16px,4vw,48px)}
+header h1{margin:0;font-size:clamp(1.7rem,3vw,2.5rem)}header p{margin:6px 0 0;color:#e2eaff}
+main{max-width:1400px;margin:22px auto;padding:0 16px 40px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,.85fr);gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 5px 18px #19345a0c}
+h2{font-size:1.15rem;margin:0 0 12px}h3{font-size:1rem;margin:16px 0 8px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+label{font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+select,button,input{font:inherit;border-radius:9px;border:1px solid #cbd5e1;padding:8px 10px;background:white;color:var(--ink)}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--blue);border-color:var(--blue);color:white}button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:not-allowed}
+.graph-wrap{background:#f9fbff;border:1px solid var(--line);border-radius:12px;min-height:410px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+svg{width:100%;height:auto;max-height:560px}.edge{stroke:#9aa9bd;stroke-width:3}.edge.path{stroke:var(--green);stroke-width:6}.edge-label{font: bold 15px system-ui;fill:#334155;paint-order:stroke;stroke:#f9fbff;stroke-width:5px;stroke-linejoin:round}.node{fill:white;stroke:#426080;stroke-width:3}.node.current{fill:#ffedc2;stroke:var(--orange);stroke-width:5}.node.done{fill:#d9f6eb;stroke:var(--green)}.node.pathnode{fill:#d9f6eb;stroke:var(--green);stroke-width:4}.node-text{font:bold 17px system-ui;fill:#17243a;text-anchor:middle;dominant-baseline:middle}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:.82rem;margin-top:8px}.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+.status{padding:12px;border-radius:10px;background:#eff5ff;border-left:4px solid var(--blue);margin:10px 0}.status strong{display:block}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric{background:#f6f8fc;padding:10px;border-radius:10px}.metric small{display:block;color:var(--muted)}.metric b{font-size:1.2rem}
+table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center}th{background:#f2f5fa;color:#334155}td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}.pill{display:inline-block;background:#eaf0ff;color:#214fbd;border-radius:999px;padding:2px 9px;font-size:.78rem}
+.explain{color:#334155}.muted{color:var(--muted);font-size:.9rem}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+details{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}summary{cursor:pointer;font-weight:650}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding:10px}
+@media(max-width:900px){main{grid-template-columns:1fr}.graph-wrap{min-height:300px}}@media print{body{background:white}header{background:#142c53!important;print-color-adjust:exact}.panel{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><h1>🧭 Dijkstra-Labor</h1><p>Finde den kürzesten Weg – Schritt für Schritt, verständlich und interaktiv.</p></header>
+<main>
+<section class="panel">
+<h2>1. Graph und Einstellungen</h2>
+<div class="controls">
+<label>Beispielgraph<select id="preset"><option value="school">Schulweg (6 Knoten)</option><option value="network">Netzwerk (7 Knoten)</option><option value="custom">Eigener Graph</option></select></label>
+<label>Startknoten<select id="start"></select></label><label>Zielknoten<select id="goal"></select></label>
+<button id="reset">Zurücksetzen</button>
+</div>
+<div class="graph-wrap"><svg id="graph" viewBox="0 0 700 440" role="img" aria-label="Graph mit gewichteten Kanten"></svg></div>
+<div class="legend"><span><i class="dot" style="background:#ffedc2;border:2px solid #e58a20"></i>Aktueller Knoten</span><span><i class="dot" style="background:#d9f6eb;border:2px solid #15966a"></i>Erledigt / kürzester Weg</span><span>Linienzahl = Kantengewicht</span></div>
+<h3>2. Simulation steuern</h3>
+<div class="controls"><button class="primary" id="step">Nächster Schritt</button><button id="auto">Automatisch starten</button><button id="stop" disabled>Pause</button><button id="finish">Bis zum Ende</button></div>
+<div class="status" id="message"><strong>Bereit!</strong> Wähle Start und Ziel und starte die Simulation.</div>
+<div class="metrics"><div class="metric"><small>Aktueller Knoten</small><b id="current">–</b></div><div class="metric"><small>Besuchte Knoten</small><b id="visited">0</b></div><div class="metric"><small>Schritte</small><b id="steps">0</b></div></div>
+<h3>3. Ergebnis</h3>
+<div id="result" class="explain">Noch keine Berechnung durchgeführt.</div>
+</section>
+<aside class="panel">
+<h2>Entfernungen und Vorgänger</h2>
+<p class="muted">Die Tabelle zeigt nach jedem Schritt die bisher kürzeste bekannte Entfernung vom Startknoten. ∞ bedeutet: noch nicht erreichbar.</p>
+<div class="scroll"><table id="distTable"><thead><tr><th>Knoten</th><th>Distanz</th><th>Vorgänger</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+<h3>So funktioniert Dijkstra</h3>
+<ol class="explain">
+<li>Der Start erhält die Entfernung 0, alle anderen ∞.</li>
+<li>Wähle den noch offenen Knoten mit der kleinsten Entfernung.</li>
+<li>Prüfe alle Nachbarn: Ist der Weg über diesen Knoten kürzer, aktualisiere Distanz und Vorgänger.</li>
+<li>Markiere den Knoten als erledigt und wiederhole die Schritte.</li>
+<li>Über die Vorgänger entsteht am Ende der kürzeste Weg.</li>
+</ol>
+<div class="status"><strong>Wichtig: Wann funktioniert Dijkstra?</strong>Alle Kantengewichte müssen nicht-negativ sein (also 0 oder größer). Bei negativen Gewichten kann das Ergebnis falsch sein.</div>
+<details><summary>Begriffe einfach erklärt</summary><p><b>Graph:</b> Ein Netzwerk aus Knoten und Kanten.</p><p><b>Knoten:</b> Ein Ort oder Zustand, z. B. eine Kreuzung.</p><p><b>Kante:</b> Verbindung zwischen zwei Knoten.</p><p><b>Gewicht:</b> Kosten einer Verbindung, z. B. Minuten oder Kilometer.</p><p><b>Vorgänger:</b> Der Knoten, über den die aktuell beste Strecke erreicht wird.</p></details>
+<details><summary>Eigene Graphen erstellen – so geht's</summary><p>Wähle „Eigener Graph“. Mit „Knoten hinzufügen“ und „Verbindung hinzufügen“ kannst du ein kleines Netzwerk aufbauen. Kanten sind ungerichtet und Gewichte müssen positiv sein.</p><div class="controls"><button id="addNode">Knoten hinzufügen</button><button id="addEdge">Verbindung hinzufügen</button></div><p class="muted">Hinweis: Der eigene Graph bleibt nur während dieser Browser-Sitzung erhalten.</p></details>
+<details><summary>Mini-Lerncheck</summary><p>Warum wird immer der offene Knoten mit der kleinsten Distanz ausgewählt?</p><p class="muted">Weil bei nicht-negativen Gewichten feststeht, dass ein später gefundener Weg zu diesem Knoten nicht mehr kürzer werden kann.</p></details>
+</aside>
+</main>
+<footer>Dijkstra-Labor · Lern-App für den Informatikunterricht · Offline nutzbar</footer>
+<script>
+const presets={
+ school:{nodes:[['A',90,220],['B',230,90],['C',230,350],['D',420,100],['E',420,330],['F',610,220]],edges:[['A','B',4],['A','C',2],['B','C',1],['B','D',5],['C','D',8],['C','E',10],['D','E',2],['D','F',6],['E','F',3]]},
+ network:{nodes:[['A',90,220],['B',230,80],['C',230,220],['D',230,360],['E',430,100],['F',440,320],['G',620,220]],edges:[['A','B',7],['A','C',3],['A','D',8],['B','C',2],['B','E',4],['C','D',3],['C','E',6],['C','F',7],['D','F',4],['E','F',2],['E','G',8],['F','G',3]]},
+ custom:{nodes:[['A',120,220],['B',350,100],['C',350,340],['D',580,220]],edges:[['A','B',3],['A','C',5],['B','D',4],['C','D',2]]}
+};
+let graph,dist,prev,done,history,current,steps,interval=null,finished=false;
+const $=id=>document.getElementById(id);
+function clone(x){return JSON.parse(JSON.stringify(x))}
+function init(){
+ graph=clone(presets[$('preset').value]);dist={};prev={};done=new Set();history=[];current=null;steps=0;finished=false;
+ graph.nodes.forEach(n=>{dist[n[0]]=Infinity;prev[n[0]]=null});fillSelects();render();table();$('message').innerHTML='<strong>Bereit!</strong> Wähle Start und Ziel und starte die Simulation.';$('result').textContent='Noch keine Berechnung durchgeführt.';metrics();
+}
+function fillSelects(){let names=graph.nodes.map(n=>n[0]);['start','goal'].forEach(id=>{let old=$(id).value;$(id).innerHTML=names.map(n=>`<option>${n}</option>`).join('');if(names.includes(old))$(id).value=old});$('goal').selectedIndex=Math.min(1,names.length-1)}
+function resetRun(){stopAuto();dist={};prev={};done=new Set();history=[];current=null;steps=0;finished=false;graph.nodes.forEach(n=>{dist[n[0]]=Infinity;prev[n[0]]=null});dist[$('start').value]=0;render();table();metrics();$('message').innerHTML='<strong>Start gesetzt.</strong> Die Entfernung zum Start beträgt 0. Alle anderen Entfernungen sind zunächst unendlich.';$('result').textContent='Berechnung läuft …'}
+function neighbors(name){let out=[];graph.edges.forEach(e=>{if(e[0]===name)out.push([e[1],e[2]]);if(e[1]===name)out.push([e[0],e[2]])});return out}
+function step(){
+ if(finished)return;
+ if(!history.length && current===null && steps===0)resetRun();
+ let open=Object.keys(dist).filter(n=>!done.has(n)&&Number.isFinite(dist[n])).sort((a,b)=>dist[a]-dist[b]);
+ if(!open.length){finish();return}
+ current=open[0];let updates=[];
+ neighbors(current).forEach(([v,w])=>{if(done.has(v))return;let alt=dist[current]+w;if(alt<dist[v]){dist[v]=alt;prev[v]=current;updates.push(`${v}: ${alt} über ${current}`)}});
+ done.add(current);steps++;
+ let goal=$('goal').value;
+ let msg=`Knoten ${current} wird fest ausgewählt (Distanz ${dist[current]}). `;
+ msg+=updates.length?'Verbesserte Entfernungen: '+updates.join(', ')+'.':'Keine kürzere Verbindung zu offenen Nachbarn gefunden.';
+ if(current===goal){finished=true;msg+=' Ziel erreicht – der kürzeste Weg steht fest.'}
+ $('message').innerHTML=`<strong>Schritt ${steps}</strong>${msg}`;render();table();metrics();if(finished||Object.keys(dist).every(n=>done.has(n)||!Number.isFinite(dist[n])))finish();
+}
+function pathTo(goal){if(!Number.isFinite(dist[goal]))return [];let p=[],x=goal;while(x!==null){p.unshift(x);x=prev[x]}return p}
+function finish(){
+ stopAuto();finished=true;let goal=$('goal').value,p=pathTo(goal);
+ if(!p.length){$('result').innerHTML='<b>Kein Weg gefunden.</b> Zwischen Start und Ziel gibt es keine Verbindung.'}
+ else{$('result').innerHTML=`<div class="status"><strong>Kürzester Weg: ${p.join(' → ')}</strong>Gesamtlänge / Gesamtkosten: <b>${dist[goal]}</b></div>`}
+ render();metrics();
+}
+function render(){
+ let svg=$('graph'),coords=Object.fromEntries(graph.nodes.map(n=>[n[0],[n[1],n[2]]]));let p=finished?pathTo($('goal').value):[];
+ let lines=graph.edges.map(([a,b,w])=>{let [x1,y1]=coords[a],[x2,y2]=coords[b],on=p.includes(a)&&p.includes(b)&&p.indexOf(a)!==-1&&Math.abs(p.indexOf(a)-p.indexOf(b))===1;return `<line class="edge ${on?'path':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><text class="edge-label" x="${(x1+x2)/2}" y="${(y1+y2)/2-9}">${w}</text>`}).join('');
+ let nodes=graph.nodes.map(([n,x,y])=>{let cls=n===current?'current':p.includes(n)?'pathnode':done.has(n)?'done':'';return `<circle class="node ${cls}" cx="${x}" cy="${y}" r="25"/><text class="node-text" x="${x}" y="${y}">${n}</text>`}).join('');
+ svg.innerHTML=lines+nodes;
+}
+function table(){let body=graph.nodes.map(([n])=>`<tr><td><b>${n}</b></td><td>${Number.isFinite(dist[n])?dist[n]:'∞'}</td><td>${prev[n]??'–'}</td><td>${done.has(n)?'<span class="pill">fertig</span>':'offen'}</td></tr>`).join('');$('distTable').querySelector('tbody').innerHTML=body}
+function metrics(){$('current').textContent=current??'–';$('visited').textContent=done.size;$('steps').textContent=steps}
+function stopAuto(){if(interval){clearInterval(interval);interval=null}$('auto').disabled=false;$('stop').disabled=true}
+function auto(){if(interval)return;if(!steps)resetRun();$('auto').disabled=true;$('stop').disabled=false;interval=setInterval(()=>{step();if(finished)stopAuto()},900)}
+$('preset').onchange=init;$('reset').onclick=resetRun;$('step').onclick=step;$('auto').onclick=auto;$('stop').onclick=stopAuto;$('finish').onclick=()=>{if(!steps)resetRun();let guard=0;while(!finished&&guard++<30)step();finish()};
+['start','goal'].forEach(id=>$(id).onchange=()=>{resetRun();render()});
+$('addNode').onclick=()=>{let name=String.fromCharCode(65+graph.nodes.length);if(graph.nodes.length>=12){alert('Maximal 12 Knoten.');return}let x=100+(graph.nodes.length%4)*160,y=90+Math.floor(graph.nodes.length/4)*120;graph.nodes.push([name,x,y]);fillSelects();resetRun();table();render()};
+$('addEdge').onclick=()=>{let names=graph.nodes.map(n=>n[0]);let a=prompt('Erster Knoten: '+names.join(', '),names[0]);if(!names.includes(a))return;let b=prompt('Zweiter Knoten: '+names.join(', '),names[1]);if(!names.includes(b)||a===b)return;let w=Number(prompt('Gewicht (Zahl ab 0):','2'));if(!Number.isFinite(w)||w<0){alert('Bitte ein nicht-negatives Gewicht eingeben.');return}if(graph.edges.some(e=>(e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a))){alert('Diese Verbindung gibt es bereits.');return}graph.edges.push([a,b,w]);resetRun();render();table()};
+init();
+</script>
+</body></html>
